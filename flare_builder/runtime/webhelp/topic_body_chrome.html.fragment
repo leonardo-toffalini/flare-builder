@@ -1,0 +1,93 @@
+        <div class="buttons popup-container clearfix topicToolbarProxy _Skins_printbutton1 mc-component nocontent" style="mc-topic-toolbar-items: ;">
+            <div class="button-group-container-left">
+                <div class="button-group star-buttons loading feedback-topic-required">
+                    <div class="button star-button topic-ratings-empty-button" data-state1-class="topic-ratings-empty-button" data-state2-class="topic-ratings-button" title="Click a star to rate this topic" data-state1-title="Click a star to rate this topic" data-state2-title="Click a star to rate this topic">
+                        <div role="img" class="button-icon-wrapper" aria-label="Click a star to rate this topic" data-state1-alt="Click a star to rate this topic" data-state2-alt="Click a star to rate this topic">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                    <div class="button star-button topic-ratings-empty-button" data-state1-class="topic-ratings-empty-button" data-state2-class="topic-ratings-button" title="Click a star to rate this topic" data-state1-title="Click a star to rate this topic" data-state2-title="Click a star to rate this topic">
+                        <div role="img" class="button-icon-wrapper" aria-label="Click a star to rate this topic" data-state1-alt="Click a star to rate this topic" data-state2-alt="Click a star to rate this topic">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                    <div class="button star-button topic-ratings-empty-button" data-state1-class="topic-ratings-empty-button" data-state2-class="topic-ratings-button" title="Click a star to rate this topic" data-state1-title="Click a star to rate this topic" data-state2-title="Click a star to rate this topic">
+                        <div role="img" class="button-icon-wrapper" aria-label="Click a star to rate this topic" data-state1-alt="Click a star to rate this topic" data-state2-alt="Click a star to rate this topic">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                    <div class="button star-button topic-ratings-empty-button" data-state1-class="topic-ratings-empty-button" data-state2-class="topic-ratings-button" title="Click a star to rate this topic" data-state1-title="Click a star to rate this topic" data-state2-title="Click a star to rate this topic">
+                        <div role="img" class="button-icon-wrapper" aria-label="Click a star to rate this topic" data-state1-alt="Click a star to rate this topic" data-state2-alt="Click a star to rate this topic">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                    <div class="button star-button topic-ratings-empty-button" data-state1-class="topic-ratings-empty-button" data-state2-class="topic-ratings-button" title="Click a star to rate this topic" data-state1-title="Click a star to rate this topic" data-state2-title="Click a star to rate this topic">
+                        <div role="img" class="button-icon-wrapper" aria-label="Click a star to rate this topic" data-state1-alt="Click a star to rate this topic" data-state2-alt="Click a star to rate this topic">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </div>
+                <button class="button needs-pie select-skin-button" title="Select skin">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Select skin">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+                <button class="button needs-pie select-language-button" title="Change language">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Change language">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+                <button class="button needs-pie remove-highlight-button" title="Remove Highlights">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Remove Highlights">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+                <button class="button needs-pie previous-topic-button" title="Navigate previous" disabled="true">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Navigate previous">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+                <button class="button needs-pie next-topic-button" title="Navigate next" disabled="true">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Navigate next">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+            </div>
+            <div class="button-group-container-right">
+                <button class="button needs-pie expand-all-button" data-state1-class="expand-all-button" data-state2-class="collapse-all-button" data-state2-title="Collapse all" title="Expand all" data-state1-title="Expand all">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Expand all">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+                <button class="button feedback-required login-button" id="normalLoginBtn" data-state1-class="login-button" data-state2-class="edit-user-profile-button" title="Login" data-state1-title="Login">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Login">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+                <button class="button needs-pie print-button" title="Print">
+                    <div>
+                        <div role="img" class="button-icon-wrapper" aria-label="Print">
+                            <div class="button-icon"> </div>
+                        </div>
+                    </div>
+                </button>
+            </div>
+        </div>
+        <div class="nocontent">
+            <div class="MCBreadcrumbsBox_0 breadcrumbs" role="navigation" aria-label="Breadcrumbs" data-mc-breadcrumbs-divider=" &gt; " data-mc-breadcrumbs-count="6" data-mc-toc="True">
+            </div>
+        </div>

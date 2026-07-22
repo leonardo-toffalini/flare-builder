@@ -1,0 +1,3 @@
+from flare_builder.cli import main
+
+raise SystemExit(main())
