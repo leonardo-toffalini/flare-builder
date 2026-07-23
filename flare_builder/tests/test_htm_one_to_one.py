@@ -1,9 +1,9 @@
 """Strict 1:1 comparison of guides/**/*.htm vs madbuild Output_exact.
 
+Covers every ``*-HTML5`` target under Output_exact (homemade Output/<user>).
 Path inventory must match exactly. Content is compared after light normalization
-(CRLF→LF, strip inconsistent ``xrefformat`` attrs). Files that still need
-builder work (e.g. syntax-highlighted code snippets) are listed explicitly so
-the suite stays green while gaps remain tracked.
+(CRLF→LF, strip inconsistent ``xrefformat`` attrs). Every mismatch fails the
+suite — fix the emitter; do not introduce topic skip lists.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from flare_builder.tests.compare_utils import (
+    discover_html5_targets,
     find_htm_content_mismatches,
     format_htm_unified_diff,
     htm_path_diff,
@@ -20,66 +21,22 @@ from flare_builder.tests.compare_utils import (
 )
 from flare_builder.tests.conftest import HTML_TARGETS
 
-# Topics not yet byte-identical after normalization. Shrink this set as the
-# emitter gains MadCap:codeSnippet highlighting and related features.
-KNOWN_CONTENT_GAPS: dict[str, frozenset[str]] = {
-    "FeatureGuide-HTML5": frozenset(
-        {
-            # Syntax-highlighted MadCap:codeSnippet bodies
-            "guides/featureguide/config-settings-spml-in-sample.htm",
-            "guides/featureguide/dynamic-groups-xml-attr.htm",
-            "guides/featureguide/sample-spml-request-add.htm",
-            "guides/featureguide/sample-spml-request-delete.htm",
-            "guides/featureguide/sample-spml-request-modify.htm",
-            "guides/featureguide/sample-spml-request-search.htm",
-            "guides/featureguide/spml-capability-samples.htm",
-            "guides/featureguide/spml-operation-samples-core.htm",
-            # Caption / table / conditionalText edge cases
-            "guides/featureguide/send-controls-ars-admin-service.htm",
-            "guides/featureguide/supported-spml-operations.htm",
-            "guides/featureguide/configure-install-wizard.htm",
-            # Compact <li> vs expanded <li><p>, nested list whitespace
-            "guides/featureguide/aws-managed-ad-supported-features.htm",
-            "guides/featureguide/configure-config-center-configman-adminservice.htm",
-            "guides/featureguide/deployment-considerations-role-based-admin.htm",
-            "guides/featureguide/integrating-with-other-systems.htm",
-            # Source/exact drift or incomplete snippet expansion
-            "guides/featureguide/import-configuration-data.htm",
-            "guides/featureguide/import-management-history-data.htm",
-            "guides/featureguide/prov-group-membership-autoprov.htm",
-            "guides/featureguide/prov-objects-provision.htm",
-            "guides/featureguide/prov-script-execution.htm",
-            "guides/techcomm/ars/shared/aws-managed-ad-supported-configs.htm",
-        }
-    ),
-    # Output_exact for UpgradeGuide predates current source for several topics.
-    "UpgradeGuide-HTML5": frozenset(
-        {
-            "guides/shared/manage-config-ars-import-man-history-data.htm",
-            "guides/upgradeguide/manage-config-ars-import-config-data.htm",
-            "guides/upgradeguide/upgrade-administration-service-import-config.htm",
-            "guides/upgradeguide/upgrade-administration-service-import-mngmnt-history.htm",
-            "guides/upgradeguide/upgrade-administration-service.htm",
-            "guides/upgradeguide/upgrade-configuration-azure-tenants.htm",
-            "guides/upgradeguide/upgrade-earlier-version.htm",
-            "guides/upgradeguide/upgrade-in-place-configuration.htm",
-            "guides/upgradeguide/upgrade-in-place-prereq.htm",
-            "guides/upgradeguide/upgrade-in-place.htm",
-            "guides/upgradeguide/upgrade-mngmnt-shell-adsi-sdk.htm",
-            "guides/upgradeguide/upgrade-ole-db-driver.htm",
-            "guides/upgradeguide/upgrade-other-components.htm",
-            "guides/upgradeguide/upgrade-synchronization service.htm",
-            "guides/upgradeguide/upgrade-web-interface-create-sites.htm",
-            "guides/upgradeguide/upgrade-web-interface-identify-config-object.htm",
-            "guides/upgradeguide/upgrade-web-interface-sites-config.htm",
-            "guides/upgradeguide/upgrade-web-interface.htm",
-        }
-    ),
-}
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Parametrize over every HTML5 target in ground truth (CLI overrides apply)."""
+    if metafunc.function.__name__ not in {
+        "test_htm_paths_one_to_one",
+        "test_htm_contents_one_to_one",
+    }:
+        return
+    gt_override = metafunc.config.getoption("--ground-truth")
+    project = Path(metafunc.config.getoption("--project-root")).resolve()
+    exact_root = Path(gt_override).resolve() if gt_override else project / "Output_exact"
+    targets = discover_html5_targets(exact_root) or HTML_TARGETS
+    metafunc.parametrize("target_name", targets)
 
 
 @pytest.mark.ground_truth
-@pytest.mark.parametrize("target_name", HTML_TARGETS)
 def test_htm_paths_one_to_one(
     target_name: str,
     ground_truth_root: Path,
@@ -106,7 +63,6 @@ def test_htm_paths_one_to_one(
 
 
 @pytest.mark.ground_truth
-@pytest.mark.parametrize("target_name", HTML_TARGETS)
 def test_htm_contents_one_to_one(
     target_name: str,
     ground_truth_root: Path,
@@ -118,16 +74,7 @@ def test_htm_contents_one_to_one(
     common = sorted(set(exact_topics) & set(home_topics))
     assert common, f"{target_name}: no overlapping guides/**/*.htm paths"
 
-    known = KNOWN_CONTENT_GAPS.get(target_name, frozenset())
-    mismatches = [
-        m
-        for m in find_htm_content_mismatches(exact_topics, home_topics)
-        if m.relpath not in known
-    ]
-    # Known gaps must still exist in the tree (don't leave stale allowlist entries)
-    stale = sorted(known - set(common))
-    assert not stale, f"{target_name}: stale KNOWN_CONTENT_GAPS entries: {stale}"
-
+    mismatches = find_htm_content_mismatches(exact_topics, home_topics)
     if not mismatches:
         return
 
@@ -139,8 +86,8 @@ def test_htm_contents_one_to_one(
     ]
     more = f" … and {len(mismatches) - 20} more" if len(mismatches) > 20 else ""
     pytest.fail(
-        f"{target_name}: {len(mismatches)} unexpected .htm content mismatches "
-        f"(after normalization; {len(known)} known gaps allowed). Differing paths:\n  "
+        f"{target_name}: {len(mismatches)} .htm content mismatches "
+        f"(after normalization). Differing paths:\n  "
         + "\n  ".join(preview)
         + more
         + f"\n\nSample diff for {first.relpath}:\n{sample_diff}"

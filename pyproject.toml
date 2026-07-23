@@ -1,13 +1,24 @@
 [project]
 name = "flare-builder"
-version = "0.1.0"
+version = "0.2.0"
 description = "Homemade MadCap Flare-compatible documentation builder"
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Leonardo Toffalini", email = "leonardotoffalini@gmail.com" },
+]
 requires-python = ">=3.14"
 dependencies = [
     "lxml==6.0.4",
     "playwright>=1.49.0",
     "pymupdf>=1.24.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/leonardo-toffalini/flare-builder"
+Repository = "https://github.com/leonardo-toffalini/flare-builder"
+Issues = "https://github.com/leonardo-toffalini/flare-builder/issues"
+Changelog = "https://github.com/leonardo-toffalini/flare-builder/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [
@@ -20,15 +31,26 @@ dev = [
 [project.scripts]
 flare-builder = "flare_builder.cli:main"
 
+[dependency-groups]
+parity = [
+    "oi-html-to-markdown==0.1.1",
+]
+
+[[tool.uv.index]]
+name = "experimental"
+url = "https://pkgs.dev.azure.com/1id/_packaging/Experimental/pypi/simple/"
+explicit = true
+
+[tool.uv.sources]
+oi-html-to-markdown = { index = "experimental" }
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["flare_builder"]
-
-[tool.hatch.build.targets.wheel.force-include]
-"flare_builder/runtime" = "flare_builder/runtime"
+exclude = ["flare_builder/tests", "flare_builder/tests/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["flare_builder/tests"]

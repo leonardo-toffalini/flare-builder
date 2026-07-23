@@ -5,8 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from flare_builder.tests.compare_utils import (
+    discover_html5_targets,
     extract_visible_text,
     find_htm_content_mismatches,
+    find_htm_markdown_mismatches,
+    format_htm_markdown_unified_diff,
+    htm_file_to_markdown,
     htm_path_diff,
     index_guides_htm,
     index_topics,
@@ -76,6 +80,20 @@ def test_index_guides_htm_pairs_by_relpath(tmp_path: Path) -> None:
     assert indexed["guides/a/same.htm"].read_text(encoding="utf-8") == "a"
 
 
+def test_discover_html5_targets(tmp_path: Path) -> None:
+    exact = tmp_path / "Output_exact"
+    exact.mkdir()
+    (exact / "FeatureGuide-HTML5").mkdir()
+    (exact / "UpgradeGuide-HTML5").mkdir()
+    (exact / "FeatureGuide-PDF").mkdir()
+    (exact / "readme.txt").write_text("x", encoding="utf-8")
+    assert discover_html5_targets(exact) == (
+        "FeatureGuide-HTML5",
+        "UpgradeGuide-HTML5",
+    )
+    assert discover_html5_targets(tmp_path / "missing") == ()
+
+
 def test_htm_one_to_one_helpers(tmp_path: Path) -> None:
     exact = tmp_path / "exact"
     home = tmp_path / "home"
@@ -117,3 +135,45 @@ def test_htm_one_to_one_helpers(tmp_path: Path) -> None:
 
     mismatches = find_htm_content_mismatches(exact_topics, home_topics)
     assert [m.relpath for m in mismatches] == ["guides/diff.htm"]
+
+
+def test_htm_markdown_one_to_one_helpers(tmp_path: Path) -> None:
+    exact = tmp_path / "exact"
+    home = tmp_path / "home"
+    (exact / "guides").mkdir(parents=True)
+    (home / "guides").mkdir(parents=True)
+
+    matching = (
+        "<html><head><title>Same</title></head>"
+        "<body><h1>Same</h1><p>Hello world.</p></body></html>"
+    )
+    (exact / "guides" / "ok.htm").write_text(
+        matching.replace("\n", "\r\n"), encoding="utf-8"
+    )
+    (home / "guides" / "ok.htm").write_text(matching, encoding="utf-8")
+
+    (exact / "guides" / "diff.htm").write_text(
+        "<html><body><p>exact text</p></body></html>\r\n",
+        encoding="utf-8",
+    )
+    (home / "guides" / "diff.htm").write_text(
+        "<html><body><p>home text</p></body></html>\n",
+        encoding="utf-8",
+    )
+
+    exact_topics = index_guides_htm(exact)
+    home_topics = index_guides_htm(home)
+
+    assert htm_file_to_markdown(exact_topics["guides/ok.htm"]) == htm_file_to_markdown(
+        home_topics["guides/ok.htm"]
+    )
+
+    mismatches = find_htm_markdown_mismatches(exact_topics, home_topics)
+    assert [m.relpath for m in mismatches] == ["guides/diff.htm"]
+
+    diff = format_htm_markdown_unified_diff(
+        exact_topics["guides/diff.htm"],
+        home_topics["guides/diff.htm"],
+    )
+    assert "exact text" in diff
+    assert "home text" in diff

@@ -15,7 +15,7 @@ from flare_builder.project import resolve_project_root
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="flare_builder",
-        description="Homemade MadCap Flare-compatible documentation builder (MVP).",
+        description="Homemade MadCap Flare-compatible documentation builder.",
     )
     parser.add_argument(
         "-project",

@@ -8,7 +8,7 @@ from flare_builder.conditions import ConditionFilter
 from flare_builder.html_site import write_html_site
 from flare_builder.madbuild_body import emit_madbuild_body
 from flare_builder.meta_tags import merge_metas
-from flare_builder.models import BuildResult, TargetConfig
+from flare_builder.models import BuildResult, TargetConfig, TocEntry
 from flare_builder.pdf_backend import get_default_backend
 from flare_builder.project import project_path
 from flare_builder.target_loader import load_target
@@ -88,11 +88,33 @@ def _build_impl(
     # PDF keeps DOM transforms; HTML5 uses text-preserving madbuild body emit.
     use_madbuild_body = target.type.upper() != "PDF" and target.type != "PDF"
 
+    # Topics present in this target's TOC (after conditions). Used so MadCap:xref
+    # to pages outside the HTML5 output degrade to a span instead of a dead link.
+    built_topics: frozenset[Path] | None = None
+    if use_madbuild_body:
+        built: set[Path] = set()
+        for entry in entries:
+            if not entry.link:
+                continue
+            path = project_path(project_root, entry.link)
+            if path.is_file():
+                built.add(path.resolve())
+        built_topics = frozenset(built)
+
     transformed: list = []
     autonum_counters: dict[str, int] = {}
+    seen_links: dict[str, TocEntry] = {}
     for entry in entries:
         if not entry.link:
             continue
+        # MadCap TOCs can list the same topic more than once; only the first
+        # occurrence contributes to global Figure/Table autonumber sequences.
+        # data-mc-toc-path uses the *last* TOC depth (madbuild breadcrumb).
+        link_key = entry.link.replace("\\", "/").lower()
+        if link_key in seen_links:
+            seen_links[link_key].depth = entry.depth
+            continue
+        seen_links[link_key] = entry
         topic_path = project_path(project_root, entry.link)
         if not topic_path.is_file():
             logger.warning("Missing topic: %s", entry.link)
@@ -105,6 +127,7 @@ def _build_impl(
                 variables,
                 cond,
                 autonum_counters=autonum_counters,
+                built_topics=built_topics,
             )
             if body_html is None:
                 continue
@@ -154,6 +177,7 @@ def _build_impl(
             guide_title=metas.get("booktitle")
             or variables.get("CommonVariables.GuideName")
             or target.name,
+            variables=variables,
         )
 
     logger.info("Build succeeded: %s → %s", target.name, out_dir)

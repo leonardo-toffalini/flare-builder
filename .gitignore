@@ -7,3 +7,6 @@ test-output.xml
 dist/
 build/
 .DS_Store
+.pypirc
+.cursor/
+docs/

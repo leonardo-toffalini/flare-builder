@@ -1,15 +1,20 @@
-# Homemade Flare Builder (MVP)
+# flare-builder
 
-Python package that compiles MadCap Flare `.fltar` / `.flbat` targets into HTML sites and PDFs without MadCap Flare / `madbuild`.
+Python package that compiles MadCap Flare `.fltar` / `.flbat` targets into HTML
+sites and PDFs without MadCap Flare / `madbuild`.
 
-Lives as a sibling of Flare doc repos under `oi/` (e.g. `oi/flare_builder` next to `oi/ARS-docs`).
-
-## Setup
+## Install
 
 ```bash
-cd ../flare_builder   # or: cd /path/to/oi/flare_builder
-uv sync --extra dev
-uv run playwright install chromium
+pip install flare-builder
+# or
+uv add flare-builder
+```
+
+Requires Python 3.14+. PDF builds need a Chromium browser for Playwright:
+
+```bash
+playwright install chromium
 ```
 
 ## Usage
@@ -17,20 +22,21 @@ uv run playwright install chromium
 Point `-project` at any Flare project root (or its `.flprj`):
 
 ```bash
-# From oi/flare_builder — build an ARS-docs target
-uv run python -m flare_builder \
-  -project ../ARS-docs/en.flprj \
+flare-builder -project /path/to/docs/en.flprj \
   -target Project/Targets/FeatureGuide-HTML5
 
-uv run python -m flare_builder \
-  -project ../ARS-docs/en.flprj \
+flare-builder -project /path/to/docs/en.flprj \
   -batch all-HTML5.flbat -workers 4
 ```
 
-Or from a doc repo that has this package on `PYTHONPATH` / installed editable:
+From a checkout of this repo (editable):
 
 ```bash
-flare-builder -project en.flprj -target Project/Targets/FeatureGuide-HTML5
+uv sync --extra dev
+uv run playwright install chromium
+uv run python -m flare_builder \
+  -project ../ARS-docs/en.flprj \
+  -target Project/Targets/FeatureGuide-HTML5
 ```
 
 ## Output
@@ -39,18 +45,31 @@ Writes Flare-compatible paths under the **project**:
 
 `Output/<username>/<TargetName>/`
 
-HTML5 matches madbuild WebHelp2 shape (guides paths, skins, Data/Tocs, topic chrome).
-PDF: `_print.html` + resolved `.pdf` + `build.log`.
+HTML5 matches madbuild WebHelp2 shape (guides paths, skins, Data/Tocs, topic
+chrome). PDF: `_print.html` + resolved `.pdf` + `build.log`.
 
 Vendored runtime: see [`flare_builder/runtime/README.md`](flare_builder/runtime/README.md).
 
-## Ground-truth comparison tests
+## Development / ground-truth tests
 
-Defaults to sibling `../ARS-docs` (`Output_exact/` + homemade `Output/`). Override with `--project-root` or `FLARE_PROJECT_ROOT`.
+Defaults to sibling `../ARS-docs` (`Output_exact/` + homemade `Output/`).
+Override with `--project-root` or `FLARE_PROJECT_ROOT`.
 
 ```bash
-uv run pytest -v
-uv run pytest -v --rebuild-homemade
+uv sync --extra dev
+uv run pytest -v -m "not ground_truth"
 uv run pytest -v -m ground_truth
-uv run pytest -v --project-root /path/to/Some-Docs
+uv run pytest -v --rebuild-homemade
 ```
+
+Markdown one-to-one compare needs the optional `parity` group (private Azure
+index for `oi-html-to-markdown`):
+
+```bash
+uv sync --extra dev --group parity
+uv run pytest -v flare_builder/tests/test_htm_markdown_one_to_one.py
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -1,22 +1,22 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
-PROXY_LINK_MARKERS = (
-    "proxy",
-    "titlepage",
-    "tableofcontents",
-    "glossaryproxy",
-    "indexproxy",
-)
+# MadCap proxy topics are named *Proxy.htm or *Proxy_DoNotEdit.htm.
+# Do not match bare "proxy" — content topics like add-proxy-object.htm are real pages.
+_PROXY_STEM_RE = re.compile(r"proxy(_donotedit)?$", re.IGNORECASE)
 
 
 def is_proxy_or_front_matter(link: str | None) -> bool:
     if not link:
         return True
-    name = Path(link).name.lower()
-    return any(m in name for m in PROXY_LINK_MARKERS)
+    stem = Path(link).stem.lower()
+    if _PROXY_STEM_RE.search(stem):
+        return True
+    compact = stem.replace("-", "").replace("_", "")
+    return compact in {"titlepage", "tableofcontents"}
 
 
 def content_rel_to_web_path(project_root: Path, topic_path: Path, *, make_lower: bool) -> str:

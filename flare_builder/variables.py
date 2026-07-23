@@ -81,7 +81,15 @@ class VariableStore:
                 key = f"{set_name}.{name}"
                 var_type = (var.get("Type") or "").strip()
                 self._types[key] = var_type
-                value = (var.text or "").strip()
+                # Prefer full inner markup (variables may contain <a> links)
+                parts: list[str] = []
+                if var.text and var.text.strip():
+                    parts.append(var.text)
+                for child in var:
+                    parts.append(etree.tostring(child, encoding="unicode"))
+                    if child.tail:
+                        parts.append(child.tail)
+                value = "".join(parts).strip()
                 evaluated = var.get("EvaluatedDefinition")
                 if evaluated and evaluated.strip() and evaluated.strip() != "Some text":
                     if not value:

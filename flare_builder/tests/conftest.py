@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from flare_builder.build import build_target
+from flare_builder.tests.compare_utils import discover_html5_targets
 
 # Package lives at oi/flare_builder/; Flare projects are siblings under oi/
 # (e.g. oi/ARS-docs). Override with FLARE_PROJECT_ROOT or --project-root.
@@ -20,10 +21,12 @@ PROJECT_ROOT = _DEFAULT_PROJECT
 GROUND_TRUTH_ROOT = PROJECT_ROOT / "Output_exact"
 HOMEMADE_ROOT = PROJECT_ROOT / "Output" / getpass.getuser()
 
-HTML_TARGETS = (
+# Fallback when Output_exact is not present at collection time.
+_FALLBACK_HTML_TARGETS = (
     "FeatureGuide-HTML5",
     "UpgradeGuide-HTML5",
 )
+HTML_TARGETS = discover_html5_targets(GROUND_TRUTH_ROOT) or _FALLBACK_HTML_TARGETS
 PDF_TARGETS = (
     "FeatureGuide-PDF",
     "UpgradeGuide-PDF",
@@ -94,13 +97,21 @@ def homemade_root(
 
 
 @pytest.fixture(scope="session")
+def html_targets(ground_truth_root: Path) -> tuple[str, ...]:
+    """Every ``*-HTML5`` target under ground truth (or collection-time fallback)."""
+    found = discover_html5_targets(ground_truth_root)
+    return found if found else HTML_TARGETS
+
+
+@pytest.fixture(scope="session")
 def ensure_html_builds(
     project_root: Path,
     homemade_root: Path,
+    html_targets: tuple[str, ...],
     pytestconfig: pytest.Config,
 ) -> None:
     rebuild = bool(pytestconfig.getoption("--rebuild-homemade"))
-    for name in HTML_TARGETS:
+    for name in html_targets:
         out = homemade_root / name
         if rebuild or not out.is_dir() or not any(out.rglob("*.htm")):
             result = build_target(

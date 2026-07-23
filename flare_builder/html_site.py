@@ -8,6 +8,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from flare_builder.madbuild_body import _BODY_RE
 from flare_builder.models import TocEntry
 from flare_builder.paths import (
     content_rel_to_web_path,
@@ -17,6 +18,7 @@ from flare_builder.paths import (
 from flare_builder.project import project_path
 from flare_builder.toc_data import write_flare_toc_js
 from flare_builder.transform import extract_body_inner, topic_title
+from flare_builder.variables import VariableStore
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ def write_html_site(
     target_name: str,
     metas: dict[str, str] | None = None,
     guide_title: str | None = None,
+    variables: VariableStore | None = None,
 ) -> Path:
     """Emit madbuild-like WebHelp2 layout under output_dir.
 
@@ -98,12 +101,9 @@ def write_html_site(
             title = entry.title or topic_path.stem
         # Prefer title from emitted body h1 when using text path
         if body_html:
-            m = re.search(r"<h1\b[^>]*>(.*?)</h1>", body_html, re.IGNORECASE | re.DOTALL)
-            if m:
-                plain = re.sub(r"<[^>]+>", "", m.group(1))
-                plain = re.sub(r"\s+", " ", plain).strip()
-                if plain:
-                    title = plain
+            from_h1 = _title_from_body_h1(body_html)
+            if from_h1 is not None:
+                title = from_h1
         from flare_builder.madbuild_body import topic_html_conditions
 
         pages.append(
@@ -116,6 +116,7 @@ def write_html_site(
                 "title": title,
                 "proj_rel": proj_rel,
                 "html_conditions": topic_html_conditions(topic_path),
+                "topic_metas": _topic_head_metas(topic_path),
             }
         )
 
@@ -182,7 +183,14 @@ def write_html_site(
         depth_prefix = path_to_help_system(page["web"])
         body_html = _rewrite_table_style_urls(body_html, depth_prefix)
         toc_path = _toc_path_for_depth(page["entry"].depth)
-        table_styles = _table_styles_used(body_html)
+        # Live body styles first; if none remain, fall back to source-body
+        # references (DoNotPublish-only topics still get their tablestyle link).
+        table_styles = _table_styles_for_topic(page["topic_path"], body_html)
+        page_metas = dict(metas)
+        for key, value in (page.get("topic_metas") or {}).items():
+            resolved = variables.resolve_text(value).strip() if variables else value.strip()
+            if resolved:
+                page_metas[key] = resolved
         html = _topic_html(
             title=page["title"],
             body_html=body_html,
@@ -190,7 +198,7 @@ def write_html_site(
             path_to_help=depth_prefix,
             toc_path=toc_path,
             css_name=css_name,
-            metas=metas,
+            metas=page_metas,
             table_styles=table_styles,
             html_conditions=page.get("html_conditions") or "",
         )
@@ -406,9 +414,10 @@ def _write_data_stubs(output_dir: Path) -> None:
 
 
 def _meta_tags(metas: dict[str, str]) -> str:
-    """Emit meta tags in merge order (CommonMetaTags then target), skipping empties."""
+    """Emit meta tags in sorted name order (madbuild), skipping empties."""
     parts: list[str] = []
-    for key, value in metas.items():
+    for key in sorted(metas.keys(), key=lambda s: s.lower()):
+        value = metas[key]
         if not value:
             continue
         parts.append(f'<meta name="{_esc(key)}" content="{_esc(value)}" />')
@@ -428,6 +437,32 @@ def _script_tag(src: str, *, defer: bool = False) -> str:
         f'<script src="{src}" type="text/javascript"{defer_attr}>\n'
         f"        </script>"
     )
+
+
+def _table_styles_for_topic(topic_path: Path, body_html: str) -> list[str]:
+    """Table style CSS basenames for topic ``<link>`` tags.
+
+    Prefer styles still referenced in the emitted body. When every table was
+    stripped (e.g. DoNotPublish-only topics), fall back to styles referenced
+    in the source body so orphaned head links still match madbuild. Unused
+    head-only / conditioned-out styles are omitted when a live table remains.
+    """
+    live = _table_styles_used(body_html)
+    if live:
+        return live
+    return _table_styles_from_source_body(topic_path)
+
+
+def _table_styles_from_source_body(topic_path: Path) -> list[str]:
+    """Styles referenced in the topic source ``<body>`` (pre-condition strip)."""
+    try:
+        raw = topic_path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    body_m = _BODY_RE.search(raw)
+    if not body_m:
+        return []
+    return _table_styles_used(body_m.group(1))
 
 
 def _table_styles_used(body_html: str) -> list[str]:
@@ -507,7 +542,7 @@ def _topic_html(
             _script_tag(f"{path_to_help}resources/Scripts/MadCapAll.js", defer=True),
         ]
     )
-    after_style_parts = [p for p in (table_links, css_link) if p]
+    after_style_parts = [p for p in (css_link, table_links) if p]
     after_style = ("\n        ".join(after_style_parts) + "\n        ") if after_style_parts else ""
     conditions_attr = (
         f' data-mc-conditions="{_esc(html_conditions)}"' if html_conditions else ""
@@ -627,6 +662,30 @@ def _relpath(from_web: str, to_web: str) -> str:
     ).as_posix()
 
 
+def _title_from_body_h1(body_html: str) -> str | None:
+    """Derive ``<title>`` text from the emitted body ``<h1>``, or None."""
+    m = re.search(r"<h1\b[^>]*>(.*?)</h1>", body_html, re.IGNORECASE | re.DOTALL)
+    if not m:
+        return None
+    h1_inner = m.group(1)
+    # Madbuild omits autonumber / Transparent prefix from <title>
+    h1_inner = re.sub(
+        r'<span class="autonumber">.*?</span>',
+        "",
+        h1_inner,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    plain = re.sub(r"<[^>]+>", "", h1_inner)
+    # Drop markup indent before </h1> (newline + spaces). Keep a same-line
+    # trailing space that madbuild includes in <title> (xref {paratext} source).
+    plain = re.sub(r"\n[ \t]*$", "", plain)
+    plain = re.sub(r"[ \t]*\n[ \t]*", " ", plain)
+    plain = plain.strip("\n").lstrip(" \t")
+    if plain.strip():
+        return plain
+    return None
+
+
 def _esc(text: str) -> str:
     return (
         text.replace("&", "&amp;")
@@ -637,9 +696,45 @@ def _esc(text: str) -> str:
 
 
 def _esc_title(text: str) -> str:
-    """Madbuild leaves double-quotes unescaped inside <title>."""
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    """Escape title text without double-escaping existing entities.
 
+    Madbuild leaves double-quotes unescaped inside <title>. Source h1 text may
+    already contain ``&lt;`` / ``&gt;`` / ``&amp;``.
+    """
+    # Unescape once so we start from plain text, then escape for HTML.
+    plain = (
+        text.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", '"')
+    )
+    return plain.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _topic_head_metas(topic_path: Path) -> dict[str, str]:
+    """Read topic-level ``<meta name content>`` from the source head."""
+    try:
+        raw = topic_path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    head_m = re.search(r"<head\b[^>]*>(.*?)</head>", raw, re.IGNORECASE | re.DOTALL)
+    if not head_m:
+        return {}
+    out: dict[str, str] = {}
+    for m in re.finditer(
+        r'<meta\b[^>]*\bname="([^"]+)"[^>]*\bcontent="([^"]*)"[^>]*/?>',
+        head_m.group(1),
+        re.IGNORECASE,
+    ):
+        out[m.group(1)] = m.group(2)
+    # Also accept content-before-name order
+    for m in re.finditer(
+        r'<meta\b[^>]*\bcontent="([^"]*)"[^>]*\bname="([^"]+)"[^>]*/?>',
+        head_m.group(1),
+        re.IGNORECASE,
+    ):
+        out.setdefault(m.group(2), m.group(1))
+    return out
 
 def _copy_stylesheet(project_root: Path, stylesheet: str, resources_dir: Path) -> str:
     """Copy stylesheet for PDF, resolving CSS custom properties to concrete values."""
